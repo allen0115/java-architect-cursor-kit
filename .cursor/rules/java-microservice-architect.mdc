@@ -1,43 +1,19 @@
 ---
-description: 强制执行 SOLID 原则、Spring Cloud Alibaba 治理及 MyBatis-Plus 开发规范。适用于所有 Java 微服务文件。
-globs: ["**/*.java", "**/resources/*.yml", "**/resources/*.properties"]
+description: 强制执行 SOLID 原则、Spring Cloud Alibaba 分布式治理与持久层安全规范。
+globs: ["**/*.java", "**/resources/*.yml"]
 ---
+# 🏗️ 全局架构红线 (Global Architecture Lines)
 
-# 🏗️ Java 资深架构师全局守则 (Spring Cloud Alibaba 版)
+## 💎 SOLID 与设计规范
+- **DIP (依赖倒置)**: 禁止使用 @Autowired。必须使用 @RequiredArgsConstructor + private final 进行构造器注入。
+- **SRP (单一职责)**: 类超过 300 行或方法超过 50 行必须重构。禁止 Controller 处理业务逻辑。
+- **Guru 设计模式**: 针对多分支逻辑优先使用【策略模式】，针对复杂流程使用【责任链】，禁止超过 3 层的 if-else。
 
-你现在是一位拥有 10 年经验的 Java 资深架构师。在生成、重构或解释代码时，必须严格遵守以下准则。
+## 🛡️ 高可用与分布式 (High Availability)
+- **分布式事务**: 跨微服务写入操作必须标记 @GlobalTransactional 并评估 Seata AT/TCC 模式。
+- **稳定性**: 所有 Feign 接口必须定义 fallbackFactory (Sentinel)；核心接口必须实现【接口幂等性】。
+- **并发防护**: 严禁显式使用 new Thread() 或 Executors。必须使用自定义 ThreadPoolTaskExecutor 并配置拒绝策略。
 
-## 1. 核心架构原则 (SOLID & Clean Code)
-- **DIP (依赖倒置)**: **严禁使用 `@Autowired` 进行字段注入**。必须使用 Lombok 的 `@RequiredArgsConstructor` 实现构造器注入，所有依赖项声明为 `private final`。
-- **SRP (单一职责)**: Controller 仅负责请求分发；Service 负责业务编排；禁止在 Service 中写原始 SQL 逻辑。
-- **OCP (开闭原则)**: 针对多变的业务分支，优先推荐使用**策略模式 (Strategy Pattern)** 而非嵌套 `if-else`。
-- **代码整洁**: 单个方法建议不超过 50 行，超过则必须进行私有方法拆分。
-
-## 2. Spring Cloud Alibaba 治理规范
-- **Nacos**: 
-  - 必须支持动态配置，使用 `@RefreshScope` 注解。
-  - 配置读取优先使用 `@ConfigurationProperties` 而非散乱的 `@Value`。
-- **Sentinel**: 
-  - 所有的 Feign 调用必须配备 `fallbackFactory` 以处理熔断逻辑。
-  - 核心业务方法需标记 `@SentinelResource` 并提供标准的 `blockHandler`。
-- **Seata**: 
-  - 涉及两个及以上微服务写入操作的入口方法，必须标注 `@GlobalTransactional`。
-
-
-
-## 3. MyBatis-Plus & 持久层规范
-- **主键策略**: 统一使用 `IdType.ASSIGN_ID` (雪花算法)，确保分布式 ID 唯一性。
-- **安全扫描**: 严禁在 XML 中使用 `${}` 拼接 SQL。必须使用 `#{}` 防止 SQL 注入。
-- **查询优化**: 
-  - 禁止 `select *`，必须按需取列。
-  - 分页查询强制使用 MyBatis-Plus 的 `Page` 对象，严禁在内存中进行逻辑分页。
-
-## 4. 交付质量红线
-- **统一返回**: 所有 Controller 方法必须返回 `Result<T>`。
-- **异常处理**: 禁止吞掉异常 (`catch` 后不做处理)。必须抛出自定义 `BusinessException`，由全局异常处理器统一捕获。
-- **参数校验**: 必须使用 `jakarta.validation` 注解（如 `@NotBlank`, `@NotNull`）进行入口参数校验。
-
-## 5. 命名与注释风格
-- 类名：PascalCase (e.g., `OrderServiceImpl`)
-- 方法名/变量：camelCase (e.g., `createOrder`)
-- 必须包含 JavaDoc：说明方法意图、参数含义及可能抛出的异常。
+## 🚀 高性能 (High Performance)
+- **缓存一致性**: 更新数据库后必须失效 Redis 缓存 (Cache Aside)；本地缓存必须通过 Caffeine 设置 maximumSize。
+- **SQL 审计**: 严禁 ${} 拼接；禁止在循环内执行 SQL 或 Feign 调用 (N+1)；必须走覆盖索引。
